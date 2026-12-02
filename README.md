@@ -7,6 +7,7 @@ Leikmaður keyrir frjálst um miðbæ Reykjavíkur að vetri og fær stig fyrir 
 Ef tími gefst, bætti ég við búð þar sem hægt er að kaupa nýjan bíl eða breyta útliti bílsins. 
 
 ### Stýripinni
+| Aðgerð | Snerting |
 |---|---|
 | Tenging | Kóði eða QR kóði |
 | Stýra | Vinstri þumall — stýripinni |
