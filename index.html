@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+  <meta charset="UTF-8">
+  <title>Winter Drive – Leikur</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <h1>Winter Drive (tölva)</h1>
+  <p>Kóði: <b id="code">....</b></p>
+  <p>Staða: <span id="status">Tengist PeerJS...</span></p>
+  <p>Síðustu skilaboð: <span id="msg">-</span></p>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const msgEl = document.getElementById('msg');
+
+    // 4 stafa kóði sem síminn slær inn
+    const code = Math.floor(1000 + Math.random() * 9000);
+    const peer = new Peer('winterdrive-' + code);
+
+    peer.on('open', () => {
+      document.getElementById('code').textContent = code;
+      statusEl.textContent = 'Bíð eftir síma...';
+    });
+
+    // Síminn tengist
+    peer.on('connection', conn => {
+      statusEl.textContent = 'Sími tengdur!';
+
+      conn.on('data', data => {
+        msgEl.textContent = JSON.stringify(data);
+      });
+
+      conn.on('close', () => {
+        statusEl.textContent = 'Tenging rofin – bíð eftir síma...';
+      });
+    });
+
+    peer.on('error', err => {
+      console.error(err);
+      // Ef kóðinn er þegar í notkun, prófa nýjan
+      if (err.type === 'unavailable-id') location.reload();
+      else statusEl.textContent = 'Villa: ' + err.type;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Winter Drive – Stýripinni</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <h1>Stýripinni (sími)</h1>
+
+  <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="1234">
+  <br>
+  <button id="connectBtn" disabled>Tengjast</button>
+  <button id="pingBtn" disabled>Senda prufu</button>
+
+  <p>Staða: <span id="status">Hleð PeerJS...</span></p>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const connectBtn = document.getElementById('connectBtn');
+    const pingBtn = document.getElementById('pingBtn');
+
+    const peer = new Peer();   // síminn fær handahófskennt ID
+    let conn = null;
+    let count = 0;
+
+    // Ekki hægt að tengjast fyrr en PeerJS er tilbúið
+    peer.on('open', () => {
+      statusEl.textContent = 'Ekki tengdur';
+      connectBtn.disabled = false;
+    });
+
+    connectBtn.addEventListener('click', () => {
+      const code = document.getElementById('codeInput').value.trim();
+      if (code.length !== 4) {
+        statusEl.textContent = 'Sláðu inn 4 stafa kóða';
+        return;
+      }
+
+      statusEl.textContent = 'Tengist...';
+      conn = peer.connect('winterdrive-' + code);
+
+      conn.on('open', () => {
+        statusEl.textContent = 'Tengdur!';
+        pingBtn.disabled = false;
+      });
+
+      conn.on('close', () => {
+        statusEl.textContent = 'Tenging rofin';
+        pingBtn.disabled = true;
+      });
+    });
+
+    pingBtn.addEventListener('click', () => {
+      count++;
+      conn.send({ type: 'prufa', nr: count });
+    });
+
+    peer.on('error', err => {
+      console.error(err);
+      if (err.type === 'peer-unavailable') statusEl.textContent = 'Leikur fannst ekki – rangur kóði?';
+      else statusEl.textContent = 'Villa: ' + err.type;
+    });
+  </script>
+</body>
+</html>
