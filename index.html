@@ -4,10 +4,13 @@
   <meta charset="UTF-8">
   <title>Winter Drive – Leikur</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
   <h1>Winter Drive (tölva)</h1>
+  <div id="qr"></div>
   <p>Kóði: <b id="code">....</b></p>
+  <p>Slóð: <span id="url">-</span></p>
   <p>Staða: <span id="status">Tengist PeerJS...</span></p>
   <p>Síðustu skilaboð: <span id="msg">-</span></p>
 
@@ -22,11 +25,17 @@
     peer.on('open', () => {
       document.getElementById('code').textContent = code;
       statusEl.textContent = 'Bíð eftir síma...';
+
+      // Slóð á stýripinnann í sömu möppu, með kóðanum í slóðinni
+      const url = new URL('controller.html?code=' + code, location.href).href;
+      document.getElementById('url').textContent = url;
+      new QRCode(document.getElementById('qr'), { text: url, width: 200, height: 200 });
     });
 
     // Síminn tengist
     peer.on('connection', conn => {
       statusEl.textContent = 'Sími tengdur!';
+      document.getElementById('qr').style.display = 'none';
 
       conn.on('data', data => {
         msgEl.textContent = JSON.stringify(data);
@@ -34,6 +43,7 @@
 
       conn.on('close', () => {
         statusEl.textContent = 'Tenging rofin – bíð eftir síma...';
+        document.getElementById('qr').style.display = 'block';
       });
     });
 

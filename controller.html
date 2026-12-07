@@ -5,63 +5,137 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Winter Drive – Stýripinni</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    /* Bara það sem þarf svo vafrinn trufli ekki snertingu */
+    body { margin: 0; user-select: none; -webkit-user-select: none; }
+    #pad { width: 100vw; height: 70vh; touch-action: none; border: 1px solid black; display: block; }
+  </style>
 </head>
 <body>
-  <h1>Stýripinni (sími)</h1>
+  <div id="connectUI">
+    <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="1234">
+    <button id="connectBtn" disabled>Tengjast</button>
+  </div>
+  <p>Staða: <span id="status">Hleð PeerJS...</span> | <span id="debug">-</span></p>
 
-  <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="1234">
-  <br>
-  <button id="connectBtn" disabled>Tengjast</button>
-  <button id="pingBtn" disabled>Senda prufu</button>
+  <!-- Stýripinninn: 800x400 hnit, skalast að skjánum -->
+  <svg id="pad" viewBox="0 0 800 400">
+    <!-- Vinstri: vinstri/hægri hnappar -->
+    <circle id="left" class="btn" cx="100" cy="250" r="70" fill="lightblue" stroke="black"/>
+    <text x="100" y="258" text-anchor="middle" font-size="30" pointer-events="none">◀</text>
 
-  <p>Staða: <span id="status">Hleð PeerJS...</span></p>
+    <circle id="right" class="btn" cx="260" cy="250" r="70" fill="lightblue" stroke="black"/>
+    <text x="260" y="258" text-anchor="middle" font-size="30" pointer-events="none">▶</text>
+
+    <!-- Hægri: bensín og handbremsa -->
+    <circle id="gas" class="btn" cx="680" cy="250" r="70" fill="lightgreen" stroke="black"/>
+    <text x="680" y="257" text-anchor="middle" pointer-events="none">BENSÍN</text>
+
+    <circle id="handbrake" class="btn" cx="530" cy="300" r="50" fill="pink" stroke="black"/>
+    <text x="530" y="306" text-anchor="middle" pointer-events="none">HANDBR.</text>
+  </svg>
 
   <script>
     const statusEl = document.getElementById('status');
+    const debugEl = document.getElementById('debug');
     const connectBtn = document.getElementById('connectBtn');
-    const pingBtn = document.getElementById('pingBtn');
+    const svg = document.getElementById('pad');
 
-    const peer = new Peer();   // síminn fær handahófskennt ID
+    // ---------- Staða stýripinnans (það sem er sent í tölvuna) ----------
+    const controls = { steer: 0, gas: 0, handbrake: 0 };
+
+    // Hvaða hnappar eru niðri núna (1 = haldið inni)
+    const held = { left: 0, right: 0, gas: 0, handbrake: 0 };
+    // ---------- PeerJS tenging ----------
+    const peer = new Peer();
     let conn = null;
-    let count = 0;
 
-    // Ekki hægt að tengjast fyrr en PeerJS er tilbúið
+    const urlCode = new URLSearchParams(location.search).get('code');
+    if (urlCode) document.getElementById('codeInput').value = urlCode;
+
     peer.on('open', () => {
       statusEl.textContent = 'Ekki tengdur';
       connectBtn.disabled = false;
+      if (urlCode) connect();
     });
 
-    connectBtn.addEventListener('click', () => {
+    connectBtn.addEventListener('click', connect);
+
+    function connect() {
       const code = document.getElementById('codeInput').value.trim();
       if (code.length !== 4) {
         statusEl.textContent = 'Sláðu inn 4 stafa kóða';
         return;
       }
-
       statusEl.textContent = 'Tengist...';
       conn = peer.connect('winterdrive-' + code);
 
       conn.on('open', () => {
         statusEl.textContent = 'Tengdur!';
-        pingBtn.disabled = false;
+        document.getElementById('connectUI').style.display = 'none';
       });
-
       conn.on('close', () => {
         statusEl.textContent = 'Tenging rofin';
-        pingBtn.disabled = true;
+        document.getElementById('connectUI').style.display = 'block';
       });
-    });
-
-    pingBtn.addEventListener('click', () => {
-      count++;
-      conn.send({ type: 'prufa', nr: count });
-    });
+    }
 
     peer.on('error', err => {
       console.error(err);
       if (err.type === 'peer-unavailable') statusEl.textContent = 'Leikur fannst ekki – rangur kóði?';
       else statusEl.textContent = 'Villa: ' + err.type;
     });
+
+    // ---------- Uppfæra og senda ~30 sinnum á sekúndu ----------
+    const STEER_SPEED = 4;   // hversu hratt stýrið fer í botn (4 = ~0,25 sek)
+    const DT = 1 / 30;
+
+    setInterval(() => {
+      // Stýri eykst smám saman því lengur sem haldið er inni (ekki beint í -1/1)
+      const target = held.right - held.left;   // -1, 0 eða 1
+      if (target === 0) {
+        controls.steer = 0;                    // sleppt = beint áfram
+      } else {
+        controls.steer += target * STEER_SPEED * DT;
+        controls.steer = Math.max(-1, Math.min(1, controls.steer));
+        // Ef skipt er um átt, byrja frá miðju
+        if (Math.sign(controls.steer) !== target) controls.steer = 0;
+      }
+      controls.steer = Math.round(controls.steer * 100) / 100;
+
+      controls.gas = held.gas;
+      controls.handbrake = held.handbrake;
+
+      debugEl.textContent = JSON.stringify(controls);
+      if (conn && conn.open) conn.send(controls);
+    }, 1000 * DT);
+
+    // ---------- Snertistýring ----------
+    // pointerId -> hnappur ('left', 'right', 'gas' eða 'handbrake')
+    const pointers = new Map();
+
+    svg.addEventListener('pointerdown', e => {
+      if (!e.target.classList.contains('btn')) return;
+      const role = e.target.id;
+
+      // Bara einn fingur á hvern hnapp – aukafingrum er sleppt
+      if ([...pointers.values()].includes(role)) return;
+
+      svg.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, role);
+      held[role] = 1;
+    });
+
+    function endPointer(e) {
+      const role = pointers.get(e.pointerId);
+      if (!role) return;
+      pointers.delete(e.pointerId);
+      held[role] = 0;
+    }
+    // Sleppa, hætt við eða missir snertingu = allt sama: sleppa hnappi
+    svg.addEventListener('pointerup', endPointer);
+    svg.addEventListener('pointercancel', endPointer);
+    svg.addEventListener('lostpointercapture', endPointer);
   </script>
 </body>
 </html>
