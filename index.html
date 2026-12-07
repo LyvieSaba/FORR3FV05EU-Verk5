@@ -5,20 +5,36 @@
   <title>Winter Drive – Leikur</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    #info { position: absolute; top: 0; left: 0; background: white; padding: 4px; }
+  </style>
 </head>
 <body>
-  <h1>Winter Drive (tölva)</h1>
-  <div id="qr"></div>
-  <p>Kóði: <b id="code">....</b></p>
-  <p>Slóð: <span id="url">-</span></p>
-  <p>Staða: <span id="status">Tengist PeerJS...</span></p>
-  <p>Síðustu skilaboð: <span id="msg">-</span></p>
+  <!-- Tengiupplýsingar ofan á leiknum -->
+  <div id="info">
+    <div id="qr"></div>
+    Kóði: <b id="code">....</b><br>
+    Slóð: <span id="url">-</span><br>
+    Staða: <span id="status">Tengist PeerJS...</span><br>
+    Stýring: <span id="msg">-</span><br>
+    Hraði: <span id="speed">0</span> km/klst
+  </div>
 
-  <script>
+  <script type="module">
+    import * as THREE from 'three';
+
     const statusEl = document.getElementById('status');
     const msgEl = document.getElementById('msg');
+    const speedEl = document.getElementById('speed');
 
-    // 4 stafa kóði sem síminn slær inn
+    // Nýjasta staða frá símanum
+    let controls = { steer: 0, gas: 0, handbrake: 0 };
+
+    // ================= PeerJS tenging (sama og í skrefi 3) =================
     const code = Math.floor(1000 + Math.random() * 9000);
     const peer = new Peer('winterdrive-' + code);
 
@@ -26,32 +42,102 @@
       document.getElementById('code').textContent = code;
       statusEl.textContent = 'Bíð eftir síma...';
 
-      // Slóð á stýripinnann í sömu möppu, með kóðanum í slóðinni
       const url = new URL('controller.html?code=' + code, location.href).href;
       document.getElementById('url').textContent = url;
-      new QRCode(document.getElementById('qr'), { text: url, width: 200, height: 200 });
+      new QRCode(document.getElementById('qr'), { text: url, width: 150, height: 150 });
     });
 
-    // Síminn tengist
     peer.on('connection', conn => {
       statusEl.textContent = 'Sími tengdur!';
       document.getElementById('qr').style.display = 'none';
 
-      conn.on('data', data => {
-        msgEl.textContent = JSON.stringify(data);
-      });
+      conn.on('data', data => { controls = data; });
 
       conn.on('close', () => {
         statusEl.textContent = 'Tenging rofin – bíð eftir síma...';
         document.getElementById('qr').style.display = 'block';
+        controls = { steer: 0, gas: 0, handbrake: 0 };   // bíllinn stoppar ef sambandið slitnar
       });
     });
 
     peer.on('error', err => {
       console.error(err);
-      // Ef kóðinn er þegar í notkun, prófa nýjan
       if (err.type === 'unavailable-id') location.reload();
       else statusEl.textContent = 'Villa: ' + err.type;
+    });
+
+    // ================= Three.js sena =================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1000);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5));
+
+    // Jörð
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(400, 400),
+      new THREE.MeshStandardMaterial({ color: 0xdddddd })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // "Bíll": bara kassi
+    const car = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshStandardMaterial({ color: 'red' }));
+    car.position.y = 0.5;
+    scene.add(car);
+
+    // ================= Akstur (einfaldur – lagað í skrefi 6) =================
+    const MAX_SPEED = 25;   // m/s (= 90 km/klst)
+    const ACCEL = 10;       // m/s² með bensín inni
+    const FRICTION = 4;     // hægir á þegar bensíni er sleppt
+    const BRAKE = 20;       // handbremsa hægir hratt á
+    const TURN_SPEED = 2;   // rad/s við hámarkshraða
+
+    let speed = 0;
+    let heading = 0;        // stefna bílsins (snúningur um y-ás)
+
+    function updateCar(dt) {
+      const input = controls;   // bara síminn stýrir
+
+      // Hraði
+      if (input.gas) speed += ACCEL * dt;
+      else speed -= FRICTION * dt;
+      if (input.handbrake) speed -= BRAKE * dt;
+      speed = Math.max(0, Math.min(MAX_SPEED, speed));
+
+      // Beygja – bara þegar bíllinn hreyfist (beygir minna hægt)
+      heading -= input.steer * TURN_SPEED * (speed / MAX_SPEED) * dt;
+
+      // Færa bílinn áfram í þá átt sem hann snýr
+      const forward = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+      car.position.addScaledVector(forward, speed * dt);
+      car.rotation.y = heading;
+
+      // Myndavél fyrir aftan og ofan bílinn
+      camera.position.copy(car.position).addScaledVector(forward, -8).add(new THREE.Vector3(0, 4, 0));
+      camera.lookAt(car.position);
+
+      msgEl.textContent = JSON.stringify(input);
+      speedEl.textContent = Math.round(speed * 3.6);
+    }
+
+    // ================= Leikjalykkja =================
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 0.05);   // ekki stór stökk ef flipinn var í bið
+      updateCar(dt);
+      renderer.render(scene, camera);
     });
   </script>
 </body>
