@@ -110,9 +110,14 @@
     const FRICTION = 4;     // hægir á þegar bensíni er sleppt
     const BRAKE = 20;       // handbremsa hægir hratt á
     const TURN_SPEED = 2;   // rad/s við hámarkshraða
+    const HANDBRAKE = 6;     // handbremsa hægir minna á en bremsan – bíllinn rennur
+    const DRIFT_TURN = 1.8;  // beygir meira í drifti
+    const DRIFT_ANGLE = 0.5; // hversu mikið bíllinn snýst til hliðar í drifti (radíanar, ~30°)
 
     let speed = 0;
     let heading = 0;        // stefna bílsins (snúningur um y-ás)
+    let drifting = false;
+    let driftAngle = 0;      // auka snúningur á bílnum sjálfum þegar hann rennur
 
     // Minnka gildi í átt að 0 án þess að fara yfir 0
     function towardZero(value, amount) {
@@ -137,12 +142,20 @@
       speed = Math.max(-6, Math.min(MAX_SPEED, speed));
 
       // Beygja – bara þegar bíllinn hreyfist (beygir minna hægt)
-      heading -= input.steer * TURN_SPEED * (speed / MAX_SPEED) * dt;
+      // Drift = handbremsa + beygja á ferð (yfir ~30 km/klst)
+      drifting = Boolean(input.handbrake && speed > 8 && Math.abs(input.steer) > 0.3);
+
+      // Beygja – meira í drifti
+      const turn = TURN_SPEED * (drifting ? DRIFT_TURN : 1);
+      heading -= input.steer * turn * (speed / MAX_SPEED) * dt;
 
       // Færa bílinn áfram í þá átt sem hann snýr
       const forward = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
       car.position.addScaledVector(forward, speed * dt);
-      car.rotation.y = heading;
+      // Í drifti snýr bíllinn meira inn í beygjuna en hann keyrir – lítur út eins og hann renni
+      const targetAngle = drifting ? -input.steer * DRIFT_ANGLE : 0;
+      driftAngle += (targetAngle - driftAngle) * Math.min(1, 5 * dt);   // mjúk breyting
+      car.rotation.y = heading + driftAngle;
 
       // Myndavél fyrir aftan og ofan bílinn
       camera.position.copy(car.position).addScaledVector(forward, -8).add(new THREE.Vector3(0, 4, 0));
@@ -156,6 +169,7 @@
       if (phone && phone.open) {
         phone.send({ type: 'state', speed: Math.round(speed * 3.6) });
       }
+      phone.send({ type: 'state', speed: Math.round(speed * 3.6), drifting });
     }, 100);
 
     // ================= Leikjalykkja =================
