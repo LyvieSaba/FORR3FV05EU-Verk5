@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Winter Drive – Stýripinni</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/animejs@4.5.0/dist/bundles/anime.umd.min.js"></script>
   <style>
     :root { --bg: #0d1b2a; --text: #e8f1ff; --muted: #8aa4c4; }
     html, body {
@@ -14,19 +15,57 @@
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       user-select: none; -webkit-user-select: none;
       touch-action: none;
+      -webkit-tap-highlight-color: transparent;   /* enginn blár kassi við snertingu */
+      -webkit-touch-callout: none;                /* engin valmynd við langt ýtt */
     }
     #pad { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }    #connectUI, #statusLine { position: fixed; left: 10px; z-index: 5; margin: 0; }
-    #connectUI { top: 10px; }
-    #statusLine { bottom: 8px; color: var(--muted); font-size: 12px; }
-    .btn { cursor: pointer; }
+    #statusLine { position: fixed; left: 10px; bottom: 8px; z-index: 5; margin: 0; color: var(--muted); font-size: 12px; }
+
+    /* Tengiskjár ofan á stýripinnanum */
+    .screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: rgba(13, 27, 42, .96); text-align: center;
+    }
+    .hidden { display: none !important; }
+    h1 { margin: 0; font-size: 34px; letter-spacing: 3px; }
+    h1 span { color: #7fd3ff; }
+    .sub { color: var(--muted); margin: 0; }
+
+    #codeBoxes { display: flex; gap: 10px; }
+    .digit {
+      width: 54px; height: 66px; border-radius: 12px;
+      background: #1b2d45; border: 2px solid #2f4b70;
+      font-size: 34px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .digit.filled { border-color: #7fd3ff; }
+    #codeInput { position: absolute; opacity: 0; width: 1px; height: 1px; }   /* falinn – kassarnir sýna tölurnar */
+
+    .bigBtn {
+      font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 2px;
+      padding: 14px 36px; border-radius: 14px; border: none;
+      background: #7fd3ff; color: var(--bg);
+    }
+    .bigBtn:disabled { opacity: .4; }
+    #connectMsg { min-height: 1.4em; color: var(--muted); margin: 0; }
+    #connectMsg.error { color: #ff5d73; }
+
+    .btn { cursor: pointer; transform-box: fill-box; transform-origin: center; }
     .btn.down .face { filter: brightness(1.45); }   /* lýsist upp þegar ýtt er */
     .label { font-weight: 800; letter-spacing: 2px; fill: var(--bg); pointer-events: none; }
   </style>
 </head>
 <body>
-  <div id="connectUI">
-    <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="1234">
-    <button id="connectBtn" disabled>Tengjast</button>
+  <div id="connectScreen" class="screen">
+    <h1>WINTER <span>DRIVE</span></h1>
+    <p class="sub">Sláðu inn kóðann sem birtist á tölvuskjánum</p>
+    <div id="codeBoxes">
+      <div class="digit"></div><div class="digit"></div><div class="digit"></div><div class="digit"></div>
+    </div>
+    <input id="codeInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+    <button id="connectBtn" class="bigBtn" disabled>TENGJAST</button>
+    <p id="connectMsg">Hleð...</p>
   </div>
   <p id="statusLine">Staða: <span id="status">Hleð PeerJS...</span> | <span id="debug">-</span></p>
   <!-- Stýripinninn: 800x400 hnit, skalast að skjánum -->
@@ -102,31 +141,74 @@
     const urlCode = new URLSearchParams(location.search).get('code');
     if (urlCode) document.getElementById('codeInput').value = urlCode;
 
+    // ---------- Kóðareitir ----------
+    const codeInput = document.getElementById('codeInput');
+    const digits = document.querySelectorAll('.digit');
+
+    function renderDigits() {
+      const v = codeInput.value.replace(/\D/g, '').slice(0, 4);   // bara tölustafir
+      if (codeInput.value !== v) codeInput.value = v;
+      digits.forEach((d, i) => {
+        d.textContent = v[i] || '';
+        d.classList.toggle('filled', i < v.length);
+      });
+    }
+    codeInput.addEventListener('input', renderDigits);
+    // Pikka á kassana opnar lyklaborðið
+    document.getElementById('codeBoxes').addEventListener('click', () => codeInput.focus());
+    renderDigits();
+
+    function setConnectMsg(text, isError = false) {
+      const el = document.getElementById('connectMsg');
+      el.textContent = text;
+      el.classList.toggle('error', isError);
+    }
+
+    // Rangur kóði: kassarnir hristast
+    function shakeCode() {
+      anime.animate('#codeBoxes', { x: [0, -14, 14, -10, 10, -5, 5, 0], duration: 450, ease: 'inOutSine' });
+    }
+
     peer.on('open', () => {
       statusEl.textContent = 'Ekki tengdur';
       connectBtn.disabled = false;
       if (urlCode) connect();
+      setConnectMsg(urlCode ? 'Tengist...' : 'Tilbúið');
     });
 
     connectBtn.addEventListener('click', connect);
 
     function connect() {
       const code = document.getElementById('codeInput').value.trim();
-      if (code.length !== 4) {
-        statusEl.textContent = 'Sláðu inn 4 stafa kóða';
+      if (!/^\d{4}$/.test(code)) {
+        setConnectMsg('Kóðinn er 4 tölustafir', true);
+        shakeCode();
         return;
       }
+      setConnectMsg('Tengist...');
+      
       statusEl.textContent = 'Tengist...';
       conn = peer.connect('winterdrive-' + code);
 
       conn.on('open', () => {
         statusEl.textContent = 'Tengdur!';
-        document.getElementById('connectUI').style.display = 'none';
+        // Tengiskjár rennur upp og hverfur
+        anime.animate('#connectScreen', {
+          opacity: [1, 0], y: [0, -40], duration: 350, ease: 'inQuad',
+          onComplete: () => document.getElementById('connectScreen').classList.add('hidden')
+        });
       });
+      
       conn.on('close', () => {
         statusEl.textContent = 'Tenging rofin';
-        document.getElementById('connectUI').style.display = 'block';
+        // Sýna tengiskjáinn aftur (fær sinn eigin skjá í skrefi 6)
+        const cs = document.getElementById('connectScreen');
+        cs.classList.remove('hidden');
+        cs.style.opacity = 1;
+        cs.style.transform = 'none';
+        setConnectMsg('Tenging rofin – sláðu inn kóða', true);
       });
+
       conn.on('data', data => {
         if (data.type === 'state') {
           document.getElementById('speedText').textContent = Math.abs(data.speed);
@@ -136,8 +218,13 @@
 
     peer.on('error', err => {
       console.error(err);
-      if (err.type === 'peer-unavailable') statusEl.textContent = 'Leikur fannst ekki – rangur kóði?';
+      if (err.type === 'peer-unavailable') { setConnectMsg('Leikur fannst ekki – rangur kóði?', true); shakeCode(); }
       else statusEl.textContent = 'Villa: ' + err.type;
+    });
+
+    peer.on('disconnected', () => {
+      statusEl.textContent = 'Tengist þjóni aftur...';
+      peer.reconnect();
     });
 
     // ---------- Uppfæra og senda ~30 sinnum á sekúndu ----------
@@ -165,6 +252,28 @@
       if (conn && conn.open) conn.send(controls);
     }, 1000 * DT);
 
+    // ---------- Kvikun (anime.js) ----------
+    const { animate, stagger } = anime;
+
+    // Hnappur ýttur niður: minnkar aðeins
+    function pressAnim(el) {
+      animate(el, { scale: 0.88, duration: 90, ease: 'outQuad' });
+    }
+
+    // Hnappi sleppt: skoppar til baka
+    function releaseAnim(el) {
+      animate(el, { scale: 1, duration: 500, ease: 'outElastic(1, .45)' });
+    }
+
+    // Hnapparnir skjótast inn hver á eftir öðrum þegar síðan opnast
+    animate('.btn', {
+      scale: [0, 1],
+      opacity: [0, 1],
+      duration: 650,
+      delay: stagger(80),
+      ease: 'outBack(1.7)'
+    });
+
     // ---------- Snertistýring ----------
     // pointerId -> hnappur ('left', 'right', 'gas' eða 'handbrake')
     const pointers = new Map();
@@ -180,6 +289,7 @@
       try { svg.setPointerCapture(e.pointerId); } catch (err) { /* sumir vafrar leyfa það ekki */ }      pointers.set(e.pointerId, role);
       held[role] = 1;
       btn.classList.add('down');
+      pressAnim(btn);
     });
 
     function endPointer(e) {
@@ -187,7 +297,9 @@
       if (!role) return;
       pointers.delete(e.pointerId);
       held[role] = 0;
-      document.getElementById(role).classList.remove('down');
+      const btn = document.getElementById(role);
+      btn.classList.remove('down');
+      releaseAnim(btn);
     }
     // Sleppa, hætt við eða missir snertingu = allt sama: sleppa hnappi
     svg.addEventListener('pointerup', endPointer);
@@ -195,7 +307,7 @@
     svg.addEventListener('lostpointercapture', endPointer);
 
     // Fullskjár: felur vefslóðastikuna og takkana neðst (virkar á Android)
-    document.getElementById('fullscreenBtn').addEventListener('click', async () => {
+    document.getElementById('fullscreenBtn').addEventListener('pointerup', async () => {
       try {
         if (!document.fullscreenElement) {
           await document.documentElement.requestFullscreen();
@@ -210,6 +322,9 @@
         console.log('Fullskjár ekki studdur', err);
       }
     });
+
+    addEventListener('contextmenu', e => e.preventDefault());
+    svg.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
   </script>
 </body>
 </html>
