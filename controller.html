@@ -6,9 +6,21 @@
   <title>Winter Drive – Stýripinni</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    /* Bara það sem þarf svo vafrinn trufli ekki snertingu */
-    body { margin: 0; user-select: none; -webkit-user-select: none; }
-    #pad { width: 100vw; height: 70vh; touch-action: none; border: 1px solid black; display: block; }
+    :root { --bg: #0d1b2a; --text: #e8f1ff; --muted: #8aa4c4; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #1d3557 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      user-select: none; -webkit-user-select: none;
+      touch-action: none;
+    }
+    #pad { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }    #connectUI, #statusLine { position: fixed; left: 10px; z-index: 5; margin: 0; }
+    #connectUI { top: 10px; }
+    #statusLine { bottom: 8px; color: var(--muted); font-size: 12px; }
+    .btn { cursor: pointer; }
+    .btn.down .face { filter: brightness(1.45); }   /* lýsist upp þegar ýtt er */
+    .label { font-weight: 800; letter-spacing: 2px; fill: var(--bg); pointer-events: none; }
   </style>
 </head>
 <body>
@@ -16,32 +28,61 @@
     <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="1234">
     <button id="connectBtn" disabled>Tengjast</button>
   </div>
-  <p>Staða: <span id="status">Hleð PeerJS...</span> | <span id="debug">-</span></p>
-
+  <p id="statusLine">Staða: <span id="status">Hleð PeerJS...</span> | <span id="debug">-</span></p>
   <!-- Stýripinninn: 800x400 hnit, skalast að skjánum -->
-  <svg id="pad" viewBox="0 0 800 400">
+   
+<svg id="pad" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <radialGradient id="gSteer" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#a8e4ff"/><stop offset="100%" stop-color="#3fa7e0"/>
+    </radialGradient>
+    <linearGradient id="gGas" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7cf0ad"/><stop offset="100%" stop-color="#22a862"/>
+    </linearGradient>
+    <linearGradient id="gBrake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffc685"/><stop offset="100%" stop-color="#e07b12"/>
+    </linearGradient>
+    <radialGradient id="gHand" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#ff98a6"/><stop offset="100%" stop-color="#d93650"/>
+    </radialGradient>
+  </defs>
 
-    <!-- Sýna hraði -->
-    <text id="speedText" x="400" y="80" font-size="60" font-weight="bold" text-anchor="middle">0</text>
-    <text x="400" y="105" font-size="16" text-anchor="middle">km/klst</text>
+  <!-- Hraði efst -->
+  <text id="speedText" x="400" y="78" font-size="64" font-weight="800" text-anchor="middle" fill="#e8f1ff">0</text>
+  <text x="400" y="102" font-size="15" text-anchor="middle" fill="#8aa4c4" letter-spacing="3">KM/KLST</text>
 
-    <!-- Vinstri: vinstri/hægri hnappar -->
-    <circle id="left" class="btn" cx="100" cy="250" r="70" fill="lightblue" stroke="black"/>
-    <text x="100" y="258" text-anchor="middle" font-size="30" pointer-events="none">◀</text>
+  <!-- Fullskjár -->
+  <g id="fullscreenBtn" style="cursor:pointer">
+    <rect x="730" y="15" width="55" height="40" rx="8" fill="#1b2d45"/>
+    <path d="M 742 28 V 22 H 750 M 765 22 H 773 V 28 M 773 42 V 48 H 765 M 750 48 H 742 V 42"
+          stroke="#e8f1ff" stroke-width="3" fill="none"/>
+  </g>
 
-    <circle id="right" class="btn" cx="260" cy="250" r="70" fill="lightblue" stroke="black"/>
-    <text x="260" y="258" text-anchor="middle" font-size="30" pointer-events="none">▶</text>
+  <!-- Vinstri: stýrihnappar -->
+  <g id="left" class="btn">
+    <circle class="face" cx="115" cy="255" r="78" fill="url(#gSteer)" stroke="#0d1b2a" stroke-width="4"/>
+    <path d="M 140 220 L 85 255 L 140 290 Z" fill="#0d1b2a" pointer-events="none"/>
+  </g>
+  <g id="right" class="btn">
+    <circle class="face" cx="285" cy="255" r="78" fill="url(#gSteer)" stroke="#0d1b2a" stroke-width="4"/>
+    <path d="M 260 220 L 315 255 L 260 290 Z" fill="#0d1b2a" pointer-events="none"/>
+  </g>
 
-    <!-- Hægri: bensín og handbremsa -->
-    <circle id="gas" class="btn" cx="680" cy="250" r="70" fill="lightgreen" stroke="black"/>
-    <text x="680" y="257" text-anchor="middle" pointer-events="none">BENSÍN</text>
-
-    <circle id="handbrake" class="btn" cx="530" cy="300" r="50" fill="pink" stroke="black"/>
-    <text x="530" y="306" text-anchor="middle" pointer-events="none">HANDBR.</text>
-
-    <circle id="brake" class="btn" cx="530" cy="160" r="50" fill="orange" stroke="black"/>
-    <text x="530" y="166" text-anchor="middle" pointer-events="none">BREMSA</text>
-  </svg>
+  <!-- Hægri: handbremsa, bremsa og bensín -->
+  <g id="handbrake" class="btn">
+    <circle class="face" cx="572" cy="130" r="48" fill="url(#gHand)" stroke="#0d1b2a" stroke-width="4"/>
+    <text class="label" x="572" y="128" font-size="13" text-anchor="middle">HAND-</text>
+    <text class="label" x="572" y="145" font-size="13" text-anchor="middle">BREMSA</text>
+  </g>
+  <g id="brake" class="btn">
+    <rect class="face" x="515" y="205" width="105" height="150" rx="20" fill="url(#gBrake)" stroke="#0d1b2a" stroke-width="4"/>
+    <text class="label" x="567" y="286" font-size="16" text-anchor="middle">BREMSA</text>
+  </g>
+  <g id="gas" class="btn">
+    <rect class="face" x="645" y="165" width="120" height="190" rx="20" fill="url(#gGas)" stroke="#0d1b2a" stroke-width="4"/>
+    <text class="label" x="705" y="266" font-size="18" text-anchor="middle">BENSÍN</text>
+  </g>
+</svg>
 
   <script>
     const statusEl = document.getElementById('status');
@@ -129,15 +170,16 @@
     const pointers = new Map();
 
     svg.addEventListener('pointerdown', e => {
-      if (!e.target.classList.contains('btn')) return;
-      const role = e.target.id;
+      const btn = e.target.closest('.btn');   // snertingin getur lent á texta eða ör inni í hnappnum
+      if (!btn) return;
+      const role = btn.id;
 
       // Bara einn fingur á hvern hnapp – aukafingrum er sleppt
       if ([...pointers.values()].includes(role)) return;
 
-      svg.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, role);
+      try { svg.setPointerCapture(e.pointerId); } catch (err) { /* sumir vafrar leyfa það ekki */ }      pointers.set(e.pointerId, role);
       held[role] = 1;
+      btn.classList.add('down');
     });
 
     function endPointer(e) {
@@ -145,11 +187,29 @@
       if (!role) return;
       pointers.delete(e.pointerId);
       held[role] = 0;
+      document.getElementById(role).classList.remove('down');
     }
     // Sleppa, hætt við eða missir snertingu = allt sama: sleppa hnappi
     svg.addEventListener('pointerup', endPointer);
     svg.addEventListener('pointercancel', endPointer);
     svg.addEventListener('lostpointercapture', endPointer);
+
+    // Fullskjár: felur vefslóðastikuna og takkana neðst (virkar á Android)
+    document.getElementById('fullscreenBtn').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          // Læsa símanum á hlið ef vafrinn leyfir það
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (err) {
+        console.log('Fullskjár ekki studdur', err);
+      }
+    });
   </script>
 </body>
 </html>
