@@ -49,7 +49,7 @@
     }
     .bigBtn:disabled { opacity: .4; }
     #connectMsg { min-height: 1.4em; color: var(--muted); margin: 0; }
-    #connectMsg.error { color: #ff5d73; }
+    #connectMsg.error, #lostMsg.error { color: #ff5d73; }
 
     .btn { cursor: pointer; transform-box: fill-box; transform-origin: center; }
     .btn.down .face { filter: brightness(1.45); }   /* lýsist upp þegar ýtt er */
@@ -67,61 +67,70 @@
     <button id="connectBtn" class="bigBtn" disabled>TENGJAST</button>
     <p id="connectMsg">Hleð...</p>
   </div>
+
+  <div id="lostScreen" class="screen hidden">
+    <h1>Tenging <span>rofin</span></h1>
+    <p class="sub">Sambandið við leikinn slitnaði</p>
+    <button id="reconnectBtn" class="bigBtn">TENGJAST AFTUR</button>
+    <button id="newCodeBtn" class="bigBtn" style="background:#2f4b70;color:#e8f1ff">NÝR KÓÐI</button>
+    <p id="lostMsg" class="sub"></p>
+  </div>
+
   <p id="statusLine">Staða: <span id="status">Hleð PeerJS...</span> | <span id="debug">-</span></p>
   <!-- Stýripinninn: 800x400 hnit, skalast að skjánum -->
    
-<svg id="pad" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet">
-  <defs>
-    <radialGradient id="gSteer" cx="50%" cy="35%" r="70%">
-      <stop offset="0%" stop-color="#a8e4ff"/><stop offset="100%" stop-color="#3fa7e0"/>
-    </radialGradient>
-    <linearGradient id="gGas" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#7cf0ad"/><stop offset="100%" stop-color="#22a862"/>
-    </linearGradient>
-    <linearGradient id="gBrake" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffc685"/><stop offset="100%" stop-color="#e07b12"/>
-    </linearGradient>
-    <radialGradient id="gHand" cx="50%" cy="35%" r="70%">
-      <stop offset="0%" stop-color="#ff98a6"/><stop offset="100%" stop-color="#d93650"/>
-    </radialGradient>
-  </defs>
+  <svg id="pad" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <radialGradient id="gSteer" cx="50%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="#a8e4ff"/><stop offset="100%" stop-color="#3fa7e0"/>
+      </radialGradient>
+      <linearGradient id="gGas" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#7cf0ad"/><stop offset="100%" stop-color="#22a862"/>
+      </linearGradient>
+      <linearGradient id="gBrake" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffc685"/><stop offset="100%" stop-color="#e07b12"/>
+      </linearGradient>
+      <radialGradient id="gHand" cx="50%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="#ff98a6"/><stop offset="100%" stop-color="#d93650"/>
+      </radialGradient>
+    </defs>
 
-  <!-- Hraði efst -->
-  <text id="speedText" x="400" y="78" font-size="64" font-weight="800" text-anchor="middle" fill="#e8f1ff">0</text>
-  <text x="400" y="102" font-size="15" text-anchor="middle" fill="#8aa4c4" letter-spacing="3">KM/KLST</text>
+    <!-- Hraði efst -->
+    <text id="speedText" x="400" y="78" font-size="64" font-weight="800" text-anchor="middle" fill="#e8f1ff">0</text>
+    <text x="400" y="102" font-size="15" text-anchor="middle" fill="#8aa4c4" letter-spacing="3">KM/KLST</text>
 
-  <!-- Fullskjár -->
-  <g id="fullscreenBtn" style="cursor:pointer">
-    <rect x="730" y="15" width="55" height="40" rx="8" fill="#1b2d45"/>
-    <path d="M 742 28 V 22 H 750 M 765 22 H 773 V 28 M 773 42 V 48 H 765 M 750 48 H 742 V 42"
-          stroke="#e8f1ff" stroke-width="3" fill="none"/>
-  </g>
+    <!-- Fullskjár -->
+    <g id="fullscreenBtn" style="cursor:pointer">
+      <rect x="730" y="15" width="55" height="40" rx="8" fill="#1b2d45"/>
+      <path d="M 742 28 V 22 H 750 M 765 22 H 773 V 28 M 773 42 V 48 H 765 M 750 48 H 742 V 42"
+            stroke="#e8f1ff" stroke-width="3" fill="none"/>
+    </g>
 
-  <!-- Vinstri: stýrihnappar -->
-  <g id="left" class="btn">
-    <circle class="face" cx="115" cy="255" r="78" fill="url(#gSteer)" stroke="#0d1b2a" stroke-width="4"/>
-    <path d="M 140 220 L 85 255 L 140 290 Z" fill="#0d1b2a" pointer-events="none"/>
-  </g>
-  <g id="right" class="btn">
-    <circle class="face" cx="285" cy="255" r="78" fill="url(#gSteer)" stroke="#0d1b2a" stroke-width="4"/>
-    <path d="M 260 220 L 315 255 L 260 290 Z" fill="#0d1b2a" pointer-events="none"/>
-  </g>
+    <!-- Vinstri: stýrihnappar -->
+    <g id="left" class="btn">
+      <circle class="face" cx="115" cy="255" r="78" fill="url(#gSteer)" stroke="#0d1b2a" stroke-width="4"/>
+      <path d="M 140 220 L 85 255 L 140 290 Z" fill="#0d1b2a" pointer-events="none"/>
+    </g>
+    <g id="right" class="btn">
+      <circle class="face" cx="285" cy="255" r="78" fill="url(#gSteer)" stroke="#0d1b2a" stroke-width="4"/>
+      <path d="M 260 220 L 315 255 L 260 290 Z" fill="#0d1b2a" pointer-events="none"/>
+    </g>
 
-  <!-- Hægri: handbremsa, bremsa og bensín -->
-  <g id="handbrake" class="btn">
-    <circle class="face" cx="572" cy="130" r="48" fill="url(#gHand)" stroke="#0d1b2a" stroke-width="4"/>
-    <text class="label" x="572" y="128" font-size="13" text-anchor="middle">HAND-</text>
-    <text class="label" x="572" y="145" font-size="13" text-anchor="middle">BREMSA</text>
-  </g>
-  <g id="brake" class="btn">
-    <rect class="face" x="515" y="205" width="105" height="150" rx="20" fill="url(#gBrake)" stroke="#0d1b2a" stroke-width="4"/>
-    <text class="label" x="567" y="286" font-size="16" text-anchor="middle">BREMSA</text>
-  </g>
-  <g id="gas" class="btn">
-    <rect class="face" x="645" y="165" width="120" height="190" rx="20" fill="url(#gGas)" stroke="#0d1b2a" stroke-width="4"/>
-    <text class="label" x="705" y="266" font-size="18" text-anchor="middle">BENSÍN</text>
-  </g>
-</svg>
+    <!-- Hægri: handbremsa, bremsa og bensín -->
+    <g id="handbrake" class="btn">
+      <circle class="face" cx="572" cy="130" r="48" fill="url(#gHand)" stroke="#0d1b2a" stroke-width="4"/>
+      <text class="label" x="572" y="128" font-size="13" text-anchor="middle">HAND-</text>
+      <text class="label" x="572" y="145" font-size="13" text-anchor="middle">BREMSA</text>
+    </g>
+    <g id="brake" class="btn">
+      <rect class="face" x="515" y="205" width="105" height="150" rx="20" fill="url(#gBrake)" stroke="#0d1b2a" stroke-width="4"/>
+      <text class="label" x="567" y="286" font-size="16" text-anchor="middle">BREMSA</text>
+    </g>
+    <g id="gas" class="btn">
+      <rect class="face" x="645" y="165" width="120" height="190" rx="20" fill="url(#gGas)" stroke="#0d1b2a" stroke-width="4"/>
+      <text class="label" x="705" y="266" font-size="18" text-anchor="middle">BENSÍN</text>
+    </g>
+  </svg>
 
   <script>
     const statusEl = document.getElementById('status');
@@ -158,10 +167,13 @@
     document.getElementById('codeBoxes').addEventListener('click', () => codeInput.focus());
     renderDigits();
 
+    // Skilaboð birtast bæði á tengiskjá og á "tenging rofin" skjánum
     function setConnectMsg(text, isError = false) {
-      const el = document.getElementById('connectMsg');
-      el.textContent = text;
-      el.classList.toggle('error', isError);
+      for (const id of ['connectMsg', 'lostMsg']) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.classList.toggle('error', isError);
+      }
     }
 
     // Rangur kóði: kassarnir hristast
@@ -191,6 +203,7 @@
       conn = peer.connect('winterdrive-' + code);
 
       conn.on('open', () => {
+        document.getElementById('lostScreen').classList.add('hidden');
         statusEl.textContent = 'Tengdur!';
         // Tengiskjár rennur upp og hverfur
         anime.animate('#connectScreen', {
@@ -199,15 +212,7 @@
         });
       });
       
-      conn.on('close', () => {
-        statusEl.textContent = 'Tenging rofin';
-        // Sýna tengiskjáinn aftur (fær sinn eigin skjá í skrefi 6)
-        const cs = document.getElementById('connectScreen');
-        cs.classList.remove('hidden');
-        cs.style.opacity = 1;
-        cs.style.transform = 'none';
-        setConnectMsg('Tenging rofin – sláðu inn kóða', true);
-      });
+      conn.on('close', onLost);
 
       conn.on('data', data => {
         if (data.type === 'state') {
@@ -215,6 +220,36 @@
         }
       });
     }
+
+    // Tengingin slitnaði: sleppa öllum hnöppum og sýna skjá
+    function onLost() {
+      statusEl.textContent = 'Tenging rofin';
+      releaseAll();
+      setConnectMsg('');
+
+      const lost = document.getElementById('lostScreen');
+      lost.classList.remove('hidden');
+      anime.animate(lost, { opacity: [0, 1], duration: 300, ease: 'outQuad' });
+      anime.animate('#lostScreen h1', { scale: [0.7, 1], duration: 600, ease: 'outElastic(1, .5)' });
+    }
+
+    // Sami kóði aftur (hann er enn í kóðareitnum)
+    document.getElementById('reconnectBtn').addEventListener('click', () => {
+      setConnectMsg('Tengist...');
+      connect();
+    });
+
+    // Aftur á tengiskjáinn til að slá inn nýjan kóða
+    document.getElementById('newCodeBtn').addEventListener('click', () => {
+      document.getElementById('lostScreen').classList.add('hidden');
+      const cs = document.getElementById('connectScreen');
+      cs.classList.remove('hidden');
+      cs.style.opacity = 1;
+      cs.style.transform = 'none';
+      codeInput.value = '';
+      renderDigits();
+      setConnectMsg('Sláðu inn nýja kóðann');
+    });
 
     peer.on('error', err => {
       console.error(err);
@@ -301,6 +336,18 @@
       btn.classList.remove('down');
       releaseAnim(btn);
     }
+
+    // Sleppa öllum hnöppum (t.d. ef tenging rofnar)
+    function releaseAll() {
+      for (const id of [...pointers.keys()]) endPointer({ pointerId: id });
+      Object.keys(held).forEach(k => held[k] = 0);
+    }
+
+    // Ef notandi fer úr vafranum (t.d. símtal eða skipt um app) sleppa öllu
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) releaseAll();
+    });
+
     // Sleppa, hætt við eða missir snertingu = allt sama: sleppa hnappi
     svg.addEventListener('pointerup', endPointer);
     svg.addEventListener('pointercancel', endPointer);
