@@ -33,6 +33,7 @@
 
     // Nýjasta staða frá símanum
     let controls = { steer: 0, gas: 0, handbrake: 0 };
+    let phone = null;
 
     // ================= PeerJS tenging (sama og í skrefi 3) =================
     const code = Math.floor(1000 + Math.random() * 9000);
@@ -48,13 +49,13 @@
     });
 
     peer.on('connection', conn => {
-      statusEl.textContent = 'Sími tengdur!';
+      statusEl.textContent = 'Sími tengdur!'; phone = conn;
       document.getElementById('qr').style.display = 'none';
 
       conn.on('data', data => { controls = data; });
 
       conn.on('close', () => {
-        statusEl.textContent = 'Tenging rofin – bíð eftir síma...';
+        statusEl.textContent = 'Tenging rofin – bíð eftir síma...'; phone = null;
         document.getElementById('qr').style.display = 'block';
         controls = { steer: 0, gas: 0, handbrake: 0 };   // bíllinn stoppar ef sambandið slitnar
       });
@@ -145,6 +146,12 @@
       msgEl.textContent = JSON.stringify(input);
       speedEl.textContent = Math.round(speed * 3.6);
     }
+    // Senda hraðann til símans 10 sinnum á sekúndu
+    setInterval(() => {
+      if (phone && phone.open) {
+        phone.send({ type: 'state', speed: Math.round(speed * 3.6) });
+      }
+    }, 100);
 
     // ================= Leikjalykkja =================
     const clock = new THREE.Clock();

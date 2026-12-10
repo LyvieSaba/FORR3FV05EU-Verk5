@@ -20,6 +20,11 @@
 
   <!-- Stýripinninn: 800x400 hnit, skalast að skjánum -->
   <svg id="pad" viewBox="0 0 800 400">
+
+    <!-- Sýna hraði -->
+    <text id="speedText" x="400" y="80" font-size="60" font-weight="bold" text-anchor="middle">0</text>
+    <text x="400" y="105" font-size="16" text-anchor="middle">km/klst</text>
+
     <!-- Vinstri: vinstri/hægri hnappar -->
     <circle id="left" class="btn" cx="100" cy="250" r="70" fill="lightblue" stroke="black"/>
     <text x="100" y="258" text-anchor="middle" font-size="30" pointer-events="none">◀</text>
@@ -80,6 +85,11 @@
       conn.on('close', () => {
         statusEl.textContent = 'Tenging rofin';
         document.getElementById('connectUI').style.display = 'block';
+      });
+      conn.on('data', data => {
+        if (data.type === 'state') {
+          document.getElementById('speedText').textContent = Math.abs(data.speed);
+        }
       });
     }
 
