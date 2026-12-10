@@ -108,14 +108,27 @@
     let speed = 0;
     let heading = 0;        // stefna bílsins (snúningur um y-ás)
 
+    // Minnka gildi í átt að 0 án þess að fara yfir 0
+    function towardZero(value, amount) {
+      if (value > 0) return Math.max(0, value - amount);
+      return Math.min(0, value + amount);
+    }
+
     function updateCar(dt) {
       const input = controls;   // bara síminn stýrir
 
       // Hraði
-      if (input.gas) speed += ACCEL * dt;
-      else speed -= FRICTION * dt;
-      if (input.handbrake) speed -= BRAKE * dt;
-      speed = Math.max(0, Math.min(MAX_SPEED, speed));
+      if (input.gas) {
+        speed += ACCEL * dt;
+      } else if (input.brake) {
+        // Bremsa ef bíllinn fer áfram, annars bakka
+        if (speed > 0) speed = Math.max(0, speed - BRAKE * dt);
+        else speed -= ACCEL * 0.5 * dt;
+      } else {
+        speed = towardZero(speed, FRICTION * dt);
+      }
+      if (input.handbrake) speed = towardZero(speed, BRAKE * dt);
+      speed = Math.max(-6, Math.min(MAX_SPEED, speed));
 
       // Beygja – bara þegar bíllinn hreyfist (beygir minna hægt)
       heading -= input.steer * TURN_SPEED * (speed / MAX_SPEED) * dt;

@@ -33,6 +33,9 @@
 
     <circle id="handbrake" class="btn" cx="530" cy="300" r="50" fill="pink" stroke="black"/>
     <text x="530" y="306" text-anchor="middle" pointer-events="none">HANDBR.</text>
+
+    <circle id="brake" class="btn" cx="530" cy="160" r="50" fill="orange" stroke="black"/>
+    <text x="530" y="166" text-anchor="middle" pointer-events="none">BREMSA</text>
   </svg>
 
   <script>
@@ -42,10 +45,10 @@
     const svg = document.getElementById('pad');
 
     // ---------- Staða stýripinnans (það sem er sent í tölvuna) ----------
-    const controls = { steer: 0, gas: 0, handbrake: 0 };
+    const controls = { steer: 0, gas: 0, brake: 0,handbrake: 0 };
 
     // Hvaða hnappar eru niðri núna (1 = haldið inni)
-    const held = { left: 0, right: 0, gas: 0, handbrake: 0 };
+    const held = { left: 0, right: 0, gas: 0, brake: 0,handbrake: 0 };
     // ---------- PeerJS tenging ----------
     const peer = new Peer();
     let conn = null;
@@ -104,6 +107,7 @@
       controls.steer = Math.round(controls.steer * 100) / 100;
 
       controls.gas = held.gas;
+      controls.brake = held.brake;
       controls.handbrake = held.handbrake;
 
       debugEl.textContent = JSON.stringify(controls);
